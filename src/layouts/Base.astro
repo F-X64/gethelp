@@ -1,0 +1,104 @@
+---
+import '../styles/global.css';
+import { DEFAULT_LANGUAGE, buildLocalizedPath } from '../data/i18n';
+import { LANGUAGE_LABELS, getLanguageCodes } from '../data/translations';
+
+export interface Props {
+  title: string;
+  description?: string;
+  lang?: string;
+  pathWithoutLang?: string;
+  languageLabel?: string;
+}
+
+const {
+  title,
+  description = 'Immediate mental health crisis support — free, anonymous, anytime.',
+  lang = DEFAULT_LANGUAGE,
+  pathWithoutLang = '/',
+  languageLabel = 'Website language',
+} = Astro.props;
+
+const languageOptions = getLanguageCodes().map((code) => ({
+  code,
+  label: LANGUAGE_LABELS[code] ?? code,
+  href: buildLocalizedPath(code, pathWithoutLang),
+}));
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#1d4ed8" />
+
+    <!-- No analytics. No tracking. Intentional. -->
+
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+
+    <title>{title}</title>
+
+    <script>
+      // Register service worker for offline support and force update checks
+      if ('serviceWorker' in navigator) {
+        let refreshing = false;
+
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+
+        navigator.serviceWorker
+          .register('/sw.js')
+          .then((reg) => reg.update())
+          .catch(() => {
+            // Keep page usable even if service worker registration fails
+          });
+      }
+    </script>
+  </head>
+  <body class="bg-white text-gray-900 antialiased">
+    <div class="fixed top-4 right-4 z-50">
+      <label class="sr-only" for="site-language-select">{languageLabel}</label>
+      <select
+        id="site-language-select"
+        class="rounded-xl border border-gray-300 bg-white/95 px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm backdrop-blur focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        data-current-lang={lang}
+      >
+        {languageOptions.map((option) => (
+          <option value={option.code} data-href={option.href} selected={option.code === lang}>{option.label}</option>
+        ))}
+      </select>
+    </div>
+    <slot />
+
+    <script is:inline define:vars={{ lang, pathWithoutLang }}>
+      localStorage.setItem('gethelp-language', lang);
+
+      const languageSelect = document.getElementById('site-language-select');
+
+      if (languageSelect instanceof HTMLSelectElement) {
+        const savedLanguage = localStorage.getItem('gethelp-language');
+
+        if (pathWithoutLang === '/' && savedLanguage) {
+          languageSelect.value = savedLanguage;
+        }
+
+        languageSelect.addEventListener('change', () => {
+          const selectedOption = languageSelect.selectedOptions[0];
+          const nextLanguage = languageSelect.value || lang;
+          const nextHref = selectedOption?.dataset.href;
+
+          localStorage.setItem('gethelp-language', nextLanguage);
+
+          if (nextHref) {
+            window.location.href = nextHref;
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

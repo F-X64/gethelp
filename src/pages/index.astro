@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import { DEFAULT_LANGUAGE } from '../data/i18n';
+---
+
+<Base title="GetHelp" lang={DEFAULT_LANGUAGE}>
+  <main class="min-h-screen flex items-center justify-center px-4">
+    <p class="text-sm text-gray-500">Redirecting…</p>
+  </main>
+
+  <script is:inline define:vars={{ defaultLanguage: DEFAULT_LANGUAGE }}>
+    var supported = ["de","en","fr","es","it","nl","pl","sv","da","pt","cs","el","hu","fi","uk","ru","sk","sr"];
+
+    function detectLanguage() {
+      var saved = localStorage.getItem('gethelp-language');
+      if (saved && supported.indexOf(saved) !== -1) return saved;
+
+      var preferred = (navigator.languages || [navigator.language || navigator.userLanguage || '']);
+      for (var i = 0; i < preferred.length; i++) {
+        var lang = preferred[i].split('-')[0].toLowerCase();
+        if (supported.indexOf(lang) !== -1) return lang;
+      }
+
+      return defaultLanguage;
+    }
+
+    window.location.replace('/lang/' + detectLanguage() + '/');
+  </script>
+</Base>

@@ -1,0 +1,236 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { EUROPE_COUNTRIES } from '../../../data/countries';
+import { getLanguageOrDefault, isSupportedLanguage } from '../../../data/i18n';
+import { getLanguageCodes, getTranslation } from '../../../data/translations';
+import rawResources from '../../../data/resources.json';
+
+export function getStaticPaths() {
+  return getLanguageCodes().map((lang) => ({ params: { lang } }));
+}
+
+const lang = getLanguageOrDefault(Astro.params.lang);
+
+if (!isSupportedLanguage(lang)) {
+  return Astro.redirect('/lang/en/');
+}
+
+const t = getTranslation(lang);
+
+const regions = [
+  { key: 'western', label: t.westernEurope },
+  { key: 'northern', label: t.northernEurope },
+  { key: 'southern', label: t.southernEurope },
+  { key: 'eastern', label: t.easternEurope },
+  { key: 'northAmerica', label: t.northAmerica },
+  { key: 'oceania', label: t.oceania },
+];
+
+const byRegion = (key: string) =>
+  EUROPE_COUNTRIES.filter((country) => country.region === key).sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<Base title={t.title} description={t.subtitle} lang={lang} pathWithoutLang="/" languageLabel={t.siteLanguage}>
+  <main class="min-h-screen max-w-2xl mx-auto px-4 py-8 md:py-12 flex flex-col gap-8">
+
+    <!-- Country picker (shown by default, hidden when ?country= is present) -->
+    <div id="picker">
+      <header class="text-center flex flex-col gap-2 pt-12 sm:pt-0">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 leading-tight">
+          {t.title}
+        </h1>
+        <p class="text-gray-600 text-base md:text-lg">
+          {t.subtitle}
+        </p>
+      </header>
+
+      {regions.map((region) => {
+        const countries = byRegion(region.key);
+        return countries.length > 0 && (
+          <section aria-label={region.label}>
+            <h2 class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3 px-1">
+              {region.label}
+            </h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {countries.map((country) => (
+                <a
+                  href={`?country=${country.slug}`}
+                  class="flex items-center gap-3 rounded-xl border border-gray-200 bg-white text-gray-900 font-semibold py-3 px-4 hover:bg-gray-50 hover:border-gray-300 active:bg-gray-100 transition-colors"
+                  aria-label={`${t.selectCountry}: ${country.name}`}
+                >
+                  <span class="text-2xl leading-none flex-shrink-0" aria-hidden="true">{country.flag}</span>
+                  <span class="text-sm leading-tight">{country.name}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <footer class="text-center text-xs text-gray-500 pb-4 flex flex-col gap-1">
+        <p>{t.footer1}</p>
+        <p>{t.footer2}</p>
+      </footer>
+    </div>
+
+    <!-- Crisis board (hidden by default, shown when ?country= is present, filled by JS) -->
+    <div id="board" class="hidden flex-col gap-6"></div>
+  </main>
+
+  <script is:inline define:vars={{ resources: rawResources, countries: EUROPE_COUNTRIES, t, lang }}>
+    function tel(phone) {
+      return 'tel:' + phone.replace(/\s/g, '');
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderBoard(countrySlug) {
+      const country = countries.find(function(c) { return c.slug === countrySlug; })
+                   || countries.find(function(c) { return c.slug === 'de'; });
+      const countryCode = country.code;
+      const countryLabel = country.name;
+
+      const countryResources = resources.filter(function(r) { return (r.country || 'DE') === countryCode; });
+
+      function byPriority(a, b) { return a.priority - b.priority; }
+      function firstByCategory(cat) {
+        return countryResources.filter(function(r) { return r.category === cat; }).sort(byPriority)[0];
+      }
+      function secondByCategory(cat) {
+        return countryResources.filter(function(r) { return r.category === cat; }).sort(byPriority)[1];
+      }
+
+      var board = {
+        emergency:   firstByCategory('emergency'),
+        hotline:     firstByCategory('crisis'),
+        hotlineAlt:  secondByCategory('crisis'),
+        youth:       firstByCategory('youth'),
+        family:      firstByCategory('family'),
+        addiction:   firstByCategory('addiction'),
+      };
+
+      var fallbackEmergency = { name: t.emergencyServices + ' ' + countryLabel, phone: country.emergencyPhone };
+      var emergencyContact = (board.emergency && board.emergency.phone)
+        ? { name: board.emergency.name, phone: board.emergency.phone }
+        : fallbackEmergency;
+
+      var html = ''
+        + '<header class="text-center flex flex-col gap-2 pt-12 sm:pt-0">'
+        +   '<h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 leading-tight">' + esc(t.title) + '</h1>'
+        +   '<p class="text-gray-600 text-base md:text-lg">' + esc(countryLabel) + '. ' + esc(t.subtitle) + '</p>'
+        + '</header>'
+        + '<section aria-label="' + esc(t.changeCountry) + '" class="flex justify-center">'
+        +   '<a href="?" class="rounded-xl border-2 border-blue-200 bg-white text-blue-900 font-bold py-3 px-5 text-center hover:bg-blue-50">'
+        +     esc(t.changeCountry)
+        +   '</a>'
+        + '</section>'
+        + '<section class="grid gap-4" aria-label="' + esc(t.title) + ' ' + esc(countryLabel) + '">'
+        +   '<a href="' + esc(tel(emergencyContact.phone)) + '"'
+        +     ' class="block w-full rounded-2xl bg-red-600 text-white px-5 py-6 md:py-7 text-left shadow-md hover:bg-red-700 active:opacity-90"'
+        +     ' aria-label="' + esc(t.call) + ' ' + esc(emergencyContact.name) + ' ' + esc(emergencyContact.phone) + '">'
+        +     '<div class="text-xs uppercase tracking-wider font-bold text-red-100">' + esc(t.immediateDanger) + '</div>'
+        +     '<div class="mt-1 text-2xl md:text-3xl font-extrabold">' + esc(t.inImmediateDanger) + '</div>'
+        +     '<div class="mt-1 text-lg font-semibold">' + esc(t.callNow) + ' ' + esc(emergencyContact.phone) + '</div>'
+        +   '</a>';
+
+      if (board.hotline && board.hotline.phone) {
+        html += '<a href="' + esc(tel(board.hotline.phone)) + '"'
+          +   ' class="block w-full rounded-2xl bg-blue-700 text-white px-5 py-6 md:py-7 text-left shadow-md hover:bg-blue-800 active:opacity-90"'
+          +   ' aria-label="' + esc(t.call) + ' ' + esc(board.hotline.name) + ' ' + esc(board.hotline.phone) + '">'
+          +   '<div class="text-xs uppercase tracking-wider font-bold text-blue-100">' + esc(t.crisisHotline) + '</div>'
+          +   '<div class="mt-1 text-2xl md:text-3xl font-extrabold">' + esc(board.hotline.name) + '</div>'
+          +   '<div class="mt-1 text-lg font-semibold">' + esc(t.callNow) + ' ' + esc(board.hotline.phone) + '</div>'
+          + '</a>';
+      } else {
+        html += '<div class="rounded-xl border border-gray-300 bg-gray-50 text-gray-700 px-4 py-4 text-sm">'
+          +   esc(t.crisisHotline) + ' ' + esc(t.available) + '. ' + esc(t.call) + ' ' + esc(emergencyContact.phone) + ' ' + esc(t.callNow) + '.'
+          + '</div>';
+      }
+
+      if (board.hotline && board.hotline.chat) {
+        html += '<a href="' + esc(board.hotline.chat) + '" target="_blank" rel="noopener noreferrer"'
+          +   ' class="block w-full rounded-2xl bg-emerald-600 text-white px-5 py-6 md:py-7 text-left shadow-md hover:bg-emerald-700 active:opacity-90"'
+          +   ' aria-label="' + esc(t.chat) + ' ' + esc(board.hotline.name) + '">'
+          +   '<div class="text-xs uppercase tracking-wider font-bold text-emerald-100">' + esc(t.chat) + '</div>'
+          +   '<div class="mt-1 text-2xl md:text-3xl font-extrabold">' + esc(t.preferChat) + '</div>'
+          +   '<div class="mt-1 text-lg font-semibold">' + esc(t.chat) + '</div>'
+          + '</a>';
+      }
+
+      if (board.youth && board.youth.phone) {
+        html += '<a href="' + esc(tel(board.youth.phone)) + '"'
+          +   ' class="block w-full rounded-2xl bg-orange-500 text-white px-5 py-6 md:py-7 text-left shadow-md hover:bg-orange-600 active:opacity-90"'
+          +   ' aria-label="' + esc(t.call) + ' ' + esc(board.youth.name) + '">'
+          +   '<div class="text-xs uppercase tracking-wider font-bold text-orange-100">' + esc(t.youth) + '</div>'
+          +   '<div class="mt-1 text-2xl md:text-3xl font-extrabold">' + esc(t.youthNeedsHelp) + '</div>'
+          +   '<div class="mt-1 text-lg font-semibold">' + esc(t.callNow) + ' ' + esc(board.youth.phone) + '</div>'
+          + '</a>';
+      }
+
+      if ((board.family && board.family.phone) || (board.addiction && board.addiction.phone)) {
+        html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">';
+        if (board.family && board.family.phone) {
+          html += '<a href="' + esc(tel(board.family.phone)) + '"'
+            +   ' class="block rounded-xl border-2 border-sky-300 bg-sky-50 text-sky-900 px-4 py-4 text-left hover:bg-sky-100"'
+            +   ' aria-label="' + esc(t.call) + ' ' + esc(board.family.name) + '">'
+            +   '<div class="text-sm font-bold">' + esc(t.family) + '</div>'
+            +   '<div class="text-base font-semibold">' + esc(board.family.phone) + '</div>'
+            + '</a>';
+        }
+        if (board.addiction && board.addiction.phone) {
+          html += '<a href="' + esc(tel(board.addiction.phone)) + '"'
+            +   ' class="block rounded-xl border-2 border-purple-300 bg-purple-50 text-purple-900 px-4 py-4 text-left hover:bg-purple-100"'
+            +   ' aria-label="' + esc(t.call) + ' ' + esc(board.addiction.name) + '">'
+            +   '<div class="text-sm font-bold">' + esc(t.addiction) + '</div>'
+            +   '<div class="text-base font-semibold">' + esc(board.addiction.phone) + '</div>'
+            + '</a>';
+        }
+        html += '</div>';
+      }
+
+      if (board.hotlineAlt && board.hotlineAlt.phone) {
+        html += '<a href="' + esc(tel(board.hotlineAlt.phone)) + '"'
+          +   ' class="block rounded-xl border border-gray-300 bg-gray-50 text-gray-800 px-4 py-4 text-center text-base font-semibold hover:bg-gray-100"'
+          +   ' aria-label="' + esc(t.call) + ' ' + esc(board.hotlineAlt.phone) + '">'
+          +   esc(board.hotlineAlt.name) + ': ' + esc(board.hotlineAlt.phone)
+          + '</a>';
+      }
+
+      html += '</section>'
+        + '<footer class="text-center text-xs text-gray-500 pb-4 flex flex-col gap-1">'
+        +   '<p>' + esc(t.footer1) + '</p>'
+        +   '<p>' + esc(t.footer2) + '</p>'
+        + '</footer>';
+
+      document.getElementById('board').innerHTML = html;
+    }
+
+    function update() {
+      var params = new URLSearchParams(window.location.search);
+      var countrySlug = params.get('country');
+
+      var picker = document.getElementById('picker');
+      var boardEl = document.getElementById('board');
+
+      if (countrySlug) {
+        renderBoard(countrySlug);
+        picker.classList.add('hidden');
+        boardEl.classList.remove('hidden');
+        boardEl.classList.add('flex');
+      } else {
+        picker.classList.remove('hidden');
+        boardEl.classList.add('hidden');
+        boardEl.classList.remove('flex');
+      }
+    }
+
+    window.addEventListener('popstate', update);
+    update();
+  </script>
+</Base>

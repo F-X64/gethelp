@@ -1,0 +1,83 @@
+---
+export interface Resource {
+  id: string;
+  name: string;
+  description: string;
+  phone: string | null;
+  chat: string | null;
+  languages: string[];
+  available: string;
+  free: boolean;
+  category: string;
+  priority: number;
+}
+
+interface Props {
+  resource: Resource;
+  featured?: boolean;
+}
+
+const { resource, featured = false } = Astro.props;
+
+const phoneHref = resource.phone
+  ? `tel:${resource.phone.replace(/\s/g, '')}`
+  : null;
+---
+
+<article
+  class:list={[
+    'rounded-2xl p-6 flex flex-col gap-4',
+    featured
+      ? 'bg-blue-700 text-white shadow-lg ring-2 ring-blue-300'
+      : 'bg-gray-50 border border-gray-200',
+  ]}
+>
+  <div>
+    <div class:list={['text-xs font-semibold uppercase tracking-wide mb-1', featured ? 'text-blue-200' : 'text-gray-400']}>
+      {resource.available}
+      {resource.free && ' · Kostenlos'}
+    </div>
+    <h2 class:list={['text-xl font-bold', featured ? 'text-white' : 'text-gray-900']}>
+      {resource.name}
+    </h2>
+    <p class:list={['mt-1 text-sm leading-relaxed', featured ? 'text-blue-100' : 'text-gray-600']}>
+      {resource.description}
+    </p>
+  </div>
+
+  <div class="flex flex-col gap-2 mt-auto">
+    {phoneHref && (
+      <a
+        href={phoneHref}
+        class:list={[
+          'flex items-center justify-center gap-2 rounded-xl py-4 px-6 text-lg font-bold transition-opacity active:opacity-80',
+          featured
+            ? 'bg-white text-blue-700 hover:bg-blue-50'
+            : 'bg-blue-700 text-white hover:bg-blue-800',
+        ]}
+        aria-label={`Anrufen: ${resource.name} unter ${resource.phone}`}
+      >
+        <span aria-hidden="true">📞</span>
+        {resource.phone}
+      </a>
+    )}
+
+    {resource.chat && (
+      <a
+        href={resource.chat}
+        rel="noopener noreferrer"
+        target="_blank"
+        class:list={[
+          'flex items-center justify-center gap-2 rounded-xl py-3 px-6 text-base font-semibold border transition-colors',
+          featured
+            ? 'border-blue-300 text-white hover:bg-blue-600'
+            : 'border-gray-300 text-gray-700 hover:bg-gray-100',
+        ]}
+        aria-label={`Online-Chat öffnen: ${resource.name}`}
+      >
+        <span aria-hidden="true">💬</span>
+        Online-Chat
+      </a>
+    )}
+  </div>
+</article>
